@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { createGoogleGenerativeAI } from "@ai-sdk/google"
-import { generateText } from "ai"
+import { groqClient } from "@/services/groqClient"
 
 export const runtime = "nodejs"
 
@@ -12,18 +11,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide syllabus text" }, { status: 400 })
     }
 
-    // Header override for testing; fallback to env
-    const headerKey = request.headers.get("x-ggai-key") || request.headers.get("x-api-key")
-    const apiKey = (headerKey && headerKey.trim()) || process.env.GOOGLE_GENERATIVE_AI_API_KEY || ""
-    if (!apiKey) {
-      return NextResponse.json({ error: "Missing GOOGLE_GENERATIVE_AI_API_KEY (header x-ggai-key or .env.local)" }, { status: 401 })
+    if (!process.env.GROQ_API_KEY) {
+      return NextResponse.json({ error: "Missing GROQ_API_KEY in environment" }, { status: 401 })
     }
 
     // Truncate extremely large inputs to keep under token limits
     const maxChars = 120_000
     const clipped = text.length > maxChars ? text.slice(0, maxChars) : text
 
-    const google = createGoogleGenerativeAI({ apiKey })
     const prompt = `You are an academic planner assistant. Extract a clean list of syllabus items from the text below.
 Return ONLY valid JSON array where each item is: {"subject": string, "topic": string, "hours": number}.
 If hours are not given, infer a small integer (1-3) realistically.
@@ -32,13 +27,18 @@ Syllabus text:\n${clipped}`
 
     let resp
     try {
-      resp = await generateText({
-        model: google("gemini-2.5-flash"),
+      resp = await groqClient.generateText({
+        model: 'llama-3.3-70b-versatile',
         temperature: 0.1,
+        maxTokens: 2000,
         prompt,
       })
     } catch (e: any) {
-      return NextResponse.json({ error: e?.message || "Gemini request failed" }, { status: 502 })
+      console.error('Groq API error in syllabus parsing:', e);
+      return NextResponse.json({ 
+        error: `Groq API request failed: ${e.message}`,
+        details: e.message
+      }, { status: 502 });
     }
 
     let parsed

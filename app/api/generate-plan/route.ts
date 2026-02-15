@@ -77,8 +77,7 @@ EXAMPLE RESPONSE:
           { role: 'user', content: prompt }
         ],
         temperature: 0.2,
-        maxTokens: 2000,
-        response_format: { type: 'json_object' } // Request JSON response format
+        maxTokens: 2000
       });
       
       console.log('Raw response from Groq:', response);
@@ -87,7 +86,7 @@ EXAMPLE RESPONSE:
       let parsed;
       try {
         // Handle both string and object responses
-        const responseText = typeof response === 'string' ? response : response?.choices?.[0]?.message?.content || JSON.stringify(response);
+        const responseText = typeof response === 'string' ? response : response?.text || JSON.stringify(response);
         
         // Clean the response to ensure it's valid JSON
         const jsonMatch = responseText.match(/```(?:json)?\n?([\s\S]*?)\n?```/);
@@ -165,7 +164,7 @@ EXAMPLE RESPONSE:
       } catch (parseError) {
         console.error('Error parsing AI response:', parseError);
         console.error('Response that caused error:', response);
-        throw new Error(`Failed to generate valid study plan: ${parseError.message}`);
+        throw new Error(`Failed to generate valid study plan: ${parseError instanceof Error ? parseError.message : 'Unknown parsing error'}`);
       }
       
     } catch (error) {
@@ -179,8 +178,8 @@ EXAMPLE RESPONSE:
         return NextResponse.json(
           { 
             error: 'Failed to generate study plan',
-            details: error.message,
-            fallbackError: fallbackError.message 
+            details: error instanceof Error ? error.message : 'Unknown error',
+            fallbackError: fallbackError instanceof Error ? fallbackError.message : 'Unknown fallback error'
           }, 
           { status: 500 }
         );
